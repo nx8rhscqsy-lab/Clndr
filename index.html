@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Work Schedule Calendar</title>
+
+<style>
+body{
+margin:0;
+padding:15px;
+background:#f4f4f4;
+font-family:-apple-system,BlinkMacSystemFont,sans-serif;
+}
+
+.header{
+display:flex;
+justify-content:space-between;
+align-items:center;
+font-size:26px;
+font-weight:700;
+margin-bottom:15px;
+}
+
+.header-right{
+display:flex;
+gap:8px;
+}
+
+.icon-btn{
+width:42px;
+height:42px;
+border:none;
+border-radius:12px;
+background:#007aff;
+color:#fff;
+font-size:22px;
+}
+
+.month-nav{
+display:flex;
+justify-content:space-between;
+align-items:center;
+margin-bottom:10px;
+}
+
+button{
+padding:8px 14px;
+border:none;
+border-radius:10px;
+background:#007aff;
+color:#fff;
+font-size:16px;
+}
+
+.calendar{
+display:grid;
+grid-template-columns:repeat(7,1fr);
+gap:6px;
+}
+
+.day-name{
+text-align:center;
+font-weight:700;
+font-size:13px;
+padding:6px 0;
+}
+
+.cell{
+min-height:90px;
+padding:6px;
+border-radius:12px;
+background:#fff;
+box-shadow:0 2px 5px rgba(0,0,0,.08);
+border:2px solid transparent;
+font-size:12px;
+}
+
+.date{
+font-weight:700;
+font-size:14px;
+margin-bottom:4px;
+}
+
+.shift{
+font-size:11px;
+margin-top:2px;
+padding:2px 4px;
+border-radius:6px;
+}
+
+.Job1{background:#d9d9d9;}
+.Job2{background:#ffe0b2;}
+.OFF{background:#bfe8ff;}
+
+.today{
+border:2px solid #007aff;
+box-shadow:0 0 0 3px rgba(0,122,255,.18);
+}
+
+.empty{
+background:transparent;
+box-shadow:none;
+border:none;
+}
+
+.modal{
+position:fixed;
+inset:0;
+background:rgba(0,0,0,.45);
+display:none;
+justify-content:center;
+align-items:center;
+z-index:99;
+}
+
+.modal-box{
+background:#fff;
+width:92%;
+max-width:390px;
+border-radius:18px;
+padding:18px;
+}
+
+label{
+display:block;
+margin-top:8px;
+font-size:13px;
+font-weight:600;
+}
+
+input,select{
+width:100%;
+padding:12px;
+margin-top:6px;
+border:1px solid #ccc;
+border-radius:10px;
+font-size:16px;
+}
+
+.row{
+display:flex;
+gap:8px;
+margin-top:10px;
+}
+
+.row button{
+flex:1;
+}
+
+.delete{background:#ff3b30;}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+<div>My Schedule</div>
+<div class="header-right">
+<button class="icon-btn" onclick="openPanel()">➜</button>
+</div>
+</div>
+
+<div class="month-nav">
+<button onclick="changeMonth(-1)">◀</button>
+<div id="monthYear"></div>
+<button onclick="changeMonth(1)">▶</button>
+</div>
+
+<div class="calendar" id="calendar"></div>
+
+<div class="modal" id="panel">
+<div class="modal-box">
+
+<h3 style="text-align:center;">Add Shift</h3>
+
+<label>From Date</label>
+<input type="number" id="fromDay">
+
+<label>To Date</label>
+<input type="number" id="toDay">
+
+<label>Job Type</label>
+<select id="jobType">
+<option value="Job1">Job 1</option>
+<option value="Job2">Job 2</option>
+</select>
+
+<label>Shift</label>
+<input type="text" id="shiftInput">
+
+<div class="row">
+<button onclick="saveShift()">Save</button>
+<button class="delete" onclick="deleteShift()">Delete</button>
+</div>
+
+<div class="row">
+<button onclick="closePanel()">Close</button>
+</div>
+
+</div>
+</div>
+
+<script>
+let currentDate = new Date();
+
+let savedData = JSON.parse(localStorage.getItem("myScheduleData")) || {};
+
+// convert old format safely
+function normalizeData(){
+for(let k in savedData){
+if(typeof savedData[k] === "string"){
+savedData[k] = [{job:"Job1", text:savedData[k]}];
+}
+}
+}
+normalizeData();
+
+function store(){
+localStorage.setItem("myScheduleData", JSON.stringify(savedData));
+}
+
+function key(day){
+return currentDate.getFullYear()+"-"+currentDate.getMonth()+"-"+day;
+}
+
+function renderCalendar(){
+const cal = document.getElementById("calendar");
+cal.innerHTML = "";
+
+let month = currentDate.getMonth();
+let year = currentDate.getFullYear();
+
+document.getElementById("monthYear").innerText =
+currentDate.toLocaleString('default',{month:'long'})+" "+year;
+
+["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].forEach(d=>{
+let div = document.createElement("div");
+div.className = "day-name";
+div.innerText = d;
+cal.appendChild(div);
+});
+
+let first = new Date(year,month,1).getDay();
+let total = new Date(year,month+1,0).getDate();
+let today = new Date();
+
+for(let i=0;i<first;i++){
+cal.innerHTML += `<div class="cell empty"></div>`;
+}
+
+for(let day=1;day<=total;day++){
+
+let cell = document.createElement("div");
+cell.className = "cell";
+
+let data = savedData[key(day)];
+
+let html = `<div class="date">${day}</div>`;
+
+if(data){
+
+if(typeof data === "string"){
+html += `<div class="shift Job1">${data}</div>`;
+}else{
+data.forEach(item=>{
+html += `<div class="shift ${item.job || ""}">${item.text}</div>`;
+});
+}
+
+}
+
+cell.innerHTML = html;
+
+if(day===today.getDate() && month===today.getMonth() && year===today.getFullYear()){
+cell.classList.add("today");
+}
+
+cell.ondblclick = ()=>openPanel(day);
+cal.appendChild(cell);
+}
+}
+
+function openPanel(day=""){
+document.getElementById("panel").style.display="flex";
+
+if(day){
+document.getElementById("fromDay").value = day;
+document.getElementById("toDay").value = day;
+}
+}
+
+function closePanel(){
+document.getElementById("panel").style.display="none";
+}
+
+function saveShift(){
+let from = parseInt(document.getElementById("fromDay").value);
+let to = parseInt(document.getElementById("toDay").value);
+let shift = document.getElementById("shiftInput").value;
+let job = document.getElementById("jobType").value;
+
+for(let d=from; d<=to; d++){
+let k = key(d);
+
+if(!savedData[k]) savedData[k] = [];
+
+if(shift.toUpperCase()==="OFF"){
+savedData[k] = [{job:"OFF", text:"OFF"}];
+}else{
+savedData[k].push({job:job, text:shift});
+}
+}
+
+store();
+renderCalendar();
+closePanel();
+}
+
+function deleteShift(){
+let from = parseInt(document.getElementById("fromDay").value);
+let to = parseInt(document.getElementById("toDay").value);
+
+for(let d=from; d<=to; d++){
+delete savedData[key(d)];
+}
+
+store();
+renderCalendar();
+closePanel();
+}
+
+function changeMonth(n){
+currentDate.setMonth(currentDate.getMonth()+n);
+renderCalendar();
+}
+
+renderCalendar();
+</script>
+
+</body>
+</html>
